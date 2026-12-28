@@ -1,0 +1,6 @@
+{
+  "name": "Atlas Strike — 2D Fighting Arena",
+  "description": "Luxury 2D arcade fighting game featuring 8 custom fighters with elemental superpowers, parallax arenas, combo studio, control remapping, local & online WebSocket multiplayer, competitive tournaments, and global rankings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,9 @@
+3D model (GLB / glTF 2.0), generator: Ludo.ai
+Meshes: 1 (geometry_0)
+Vertices: 45726
+Triangles: 53554
+Size (X, Y, Z): 0.506, 0.364, 1.000
+Material: PBR, double sided, opaque
+Textures (2048x2048 base color): base color, normal, metallic-roughness
+Animations: none
+Content: a dark blue Citroen 5-door car (looks like a C4), with silver alloy-style wheels. model_views.png shows 6 rendered views.

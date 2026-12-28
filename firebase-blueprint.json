@@ -1,0 +1,307 @@
+{
+  "entities": {
+    "Ranking": {
+      "title": "Ranking",
+      "description": "Public global competitive leaderboard profile for a fighter (contains no PII)",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "elo": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        },
+        "losses": {
+          "type": "number"
+        },
+        "tournamentTitles": {
+          "type": "number"
+        },
+        "favoriteFighterId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "rankTier": {
+          "type": "string",
+          "enum": ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Atlas Legend"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "elo",
+        "wins",
+        "losses",
+        "tournamentTitles",
+        "favoriteFighterId",
+        "rankTier",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserConfig": {
+      "title": "UserConfig",
+      "description": "Private player configuration storing custom control bindings and custom fighter combos",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "controls": {
+          "type": "object"
+        },
+        "combos": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "controls", "combos", "updatedAt"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Online competitive tournament event",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "hostId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "active", "completed"]
+        },
+        "maxPlayers": {
+          "type": "number"
+        },
+        "participantsCount": {
+          "type": "number"
+        },
+        "winnerName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "championFighterId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "hostId",
+        "hostName",
+        "status",
+        "maxPlayers",
+        "participantsCount",
+        "winnerName",
+        "championFighterId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TournamentEntry": {
+      "title": "TournamentEntry",
+      "description": "Registered participant in a tournament subcollection",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "fighterId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "displayName", "fighterId", "joinedAt"]
+    },
+    "OwnerSettings": {
+      "title": "OwnerSettings",
+      "description": "Owner-only hashed secret access code configuration for private play activity monitor",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pinSalt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "pinHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "pinSalt", "pinHash", "updatedAt"]
+    },
+    "PlayLog": {
+      "title": "PlayLog",
+      "description": "Append-only game session and match activity log readable exclusively by the game owner",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "deviceLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["phone", "tablet", "pc"]
+        },
+        "os": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "browser": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "screenSize": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["title", "arcade", "local2p", "online", "tournament", "training"]
+        },
+        "fighterId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "fighterName": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["visit", "match_start", "match_end"]
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["ar", "en", "fr"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sessionId",
+        "playerName",
+        "deviceLabel",
+        "deviceType",
+        "os",
+        "browser",
+        "screenSize",
+        "mode",
+        "fighterId",
+        "eventType",
+        "lang",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rankings/{userId}": {
+      "schema": { "$ref": "#/entities/Ranking" },
+      "description": "Public competitive global leaderboard standings"
+    },
+    "/userConfigs/{userId}": {
+      "schema": { "$ref": "#/entities/UserConfig" },
+      "description": "Private player keybindings and custom combo loadouts"
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/Tournament" },
+      "description": "Competitive tournament championships"
+    },
+    "/tournaments/{tournamentId}/entries/{userId}": {
+      "schema": { "$ref": "#/entities/TournamentEntry" },
+      "description": "Registered fighters inside a tournament"
+    },
+    "/ownerSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/OwnerSettings" },
+      "description": "Owner-only hashed secret access code settings"
+    },
+    "/playLogs/{logId}": {
+      "schema": { "$ref": "#/entities/PlayLog" },
+      "description": "Private owner-only play activity logs recording player and device info"
+    }
+  }
+}

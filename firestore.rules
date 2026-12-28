@@ -1,0 +1,294 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Bootstrapped game owner check (verified email strictly required to defeat email spoofing)
+    function isGameOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'zakarialebbar@gmail.com';
+    }
+
+    function isValidFighterId(fid) {
+      return fid is string && fid.size() >= 1 && fid.size() <= 32 && fid.matches('^[a-z0-9_\\-]+$');
+    }
+
+    function isValidRankTier(tier) {
+      return tier in ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Atlas Legend'];
+    }
+
+    // Entity validation blueprints (Pillar 2: Anti-Update-Gap)
+    function isValidRanking(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'elo', 'wins', 'losses',
+          'tournamentTitles', 'favoriteFighterId', 'rankTier', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'elo', 'wins', 'losses',
+          'tournamentTitles', 'favoriteFighterId', 'rankTier', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 32
+        && data.elo is number && data.elo >= 0 && data.elo <= 5000
+        && data.wins is number && data.wins >= 0 && data.wins <= 100000
+        && data.losses is number && data.losses >= 0 && data.losses <= 100000
+        && data.tournamentTitles is number && data.tournamentTitles >= 0 && data.tournamentTitles <= 10000
+        && isValidFighterId(data.favoriteFighterId)
+        && isValidRankTier(data.rankTier)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserConfig(data) {
+      return data.keys().hasAll(['ownerId', 'controls', 'combos', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'controls', 'combos', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.controls is map
+        && data.combos is list
+        && data.combos.size() <= 20
+        && (data.combos.size() == 0 || data.combos[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTournament(data) {
+      return data.keys().hasAll([
+          'title', 'hostId', 'hostName', 'status', 'maxPlayers',
+          'participantsCount', 'winnerName', 'championFighterId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'hostId', 'hostName', 'status', 'maxPlayers',
+          'participantsCount', 'winnerName', 'championFighterId', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 64
+        && isValidId(data.hostId)
+        && data.hostName is string && data.hostName.size() >= 2 && data.hostName.size() <= 32
+        && data.status in ['open', 'active', 'completed']
+        && data.maxPlayers is number && data.maxPlayers == 8
+        && data.participantsCount is number && data.participantsCount >= 1 && data.participantsCount <= 8
+        && data.winnerName is string && data.winnerName.size() <= 32
+        && data.championFighterId is string && data.championFighterId.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTournamentEntry(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'fighterId', 'joinedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'fighterId', 'joinedAt'])
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 32
+        && isValidFighterId(data.fighterId)
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidOwnerSettings(data) {
+      return data.keys().hasAll(['ownerId', 'pinSalt', 'pinHash', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'pinSalt', 'pinHash', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.pinSalt is string && data.pinSalt.size() >= 16 && data.pinSalt.size() <= 64 && data.pinSalt.matches('^[a-f0-9]+$')
+        && data.pinHash is string && data.pinHash.size() == 64 && data.pinHash.matches('^[a-f0-9]{64}$')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayLog(data) {
+      return data.keys().hasAll([
+          'sessionId', 'playerName', 'deviceLabel', 'deviceType',
+          'os', 'browser', 'screenSize', 'mode', 'fighterId',
+          'eventType', 'lang', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'sessionId', 'playerName', 'deviceLabel', 'deviceType',
+          'os', 'browser', 'screenSize', 'mode', 'fighterId', 'fighterName',
+          'eventType', 'lang', 'createdAt'
+        ])
+        && data.sessionId is string && data.sessionId.size() >= 4 && data.sessionId.size() <= 48 && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 32
+        && data.deviceLabel is string && data.deviceLabel.size() >= 2 && data.deviceLabel.size() <= 80
+        && data.deviceType in ['phone', 'tablet', 'pc']
+        && data.os is string && data.os.size() >= 1 && data.os.size() <= 32
+        && data.browser is string && data.browser.size() >= 1 && data.browser.size() <= 32
+        && data.screenSize is string && data.screenSize.size() >= 3 && data.screenSize.size() <= 20
+        && data.mode in ['title', 'arcade', 'local2p', 'online', 'tournament', 'training']
+        && data.fighterId is string && data.fighterId.size() <= 32
+        && (!('fighterName' in data) || (data.fighterName is string && data.fighterName.size() <= 48))
+        && data.eventType in ['visit', 'match_start', 'match_end']
+        && data.lang in ['ar', 'en', 'fr']
+        && data.createdAt is timestamp;
+    }
+
+    // Public global competitive leaderboard (strictly zero PII)
+    match /rankings/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if request.query.limit <= 50;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidRanking(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidRanking(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'elo', 'wins', 'losses', 'tournamentTitles',
+          'favoriteFighterId', 'rankTier', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Private per-user control bindings & custom combo presets
+    match /userConfigs/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserConfig(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['controls', 'combos', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // Competitive online tournaments
+    match /tournaments/{tournamentId} {
+      allow get: if isValidId(tournamentId);
+      allow list: if request.query.limit <= 50;
+
+      allow create: if isVerifiedUser()
+        && isValidId(tournamentId)
+        && isValidTournament(incoming())
+        && incoming().hostId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().participantsCount == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(tournamentId)
+        && isValidTournament(incoming())
+        && existing().status != 'completed'
+        && incoming().hostId == existing().hostId
+        && incoming().createdAt == existing().createdAt
+        && incoming().maxPlayers == existing().maxPlayers
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Verified participant joining an open tournament atomically
+          (
+            existing().status == 'open'
+            && incoming().status == 'open'
+            && incoming().participantsCount == existing().participantsCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['participantsCount', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/tournaments/$(tournamentId)/entries/$(request.auth.uid))
+          )
+          ||
+          // Action 2: Tournament host advancing or completing bracket
+          (
+            existing().hostId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'winnerName', 'championFighterId', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // Subcollection: Tournament registered entries (Pillar 1 Master Gate)
+      match /entries/{userId} {
+        allow get: if isValidId(tournamentId) && isValidId(userId)
+          && exists(/databases/$(database)/documents/tournaments/$(tournamentId));
+        allow list: if isValidId(tournamentId)
+          && request.query.limit <= 20
+          && exists(/databases/$(database)/documents/tournaments/$(tournamentId));
+
+        allow create: if isOwner(userId)
+          && isValidId(tournamentId)
+          && isValidId(userId)
+          && isValidTournamentEntry(incoming())
+          && incoming().joinedAt == request.time
+          && existsAfter(/databases/$(database)/documents/tournaments/$(tournamentId))
+          && getAfter(/databases/$(database)/documents/tournaments/$(tournamentId)).data.status == 'open';
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // Owner-only hashed secret access code settings (never readable or writable by anyone else)
+    match /ownerSettings/{settingId} {
+      allow get: if isGameOwner() && isValidId(settingId) && settingId == 'access';
+      allow list: if false;
+
+      allow create: if isGameOwner()
+        && isValidId(settingId)
+        && settingId == 'access'
+        && isValidOwnerSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isGameOwner()
+        && isValidId(settingId)
+        && settingId == 'access'
+        && isValidOwnerSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['pinSalt', 'pinHash', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Append-only play activity logs: any player device can create a bounded log entry,
+    // strictly ONLY the verified game owner can get, list, or delete entries.
+    match /playLogs/{logId} {
+      allow get: if isGameOwner() && isValidId(logId);
+      allow list: if isGameOwner() && request.query.limit <= 100;
+
+      allow create: if isValidId(logId)
+        && isValidPlayLog(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isGameOwner() && isValidId(logId);
+    }
+  }
+}
